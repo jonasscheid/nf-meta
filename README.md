@@ -54,6 +54,55 @@ To enable referencing fields form other workflows, constructs like could be made
 ```
 
 
+## Adapters
+
+Adapters bridge pipelines whose output/input schemas don't directly line up.
+An adapter is a small YAML in `./adapters/<id>.yaml` describing how to read
+upstream outputs, optionally join with user-provided metadata, and produce a
+downstream samplesheet. Adapters are referenced by id in the metapipeline.
+
+```yaml
+# adapters/mhcquant_to_epitopeprediction.yaml
+id: mhcquant_to_epitopeprediction
+version: 0.1.0
+requires:
+  source: {name: nf-core/mhcquant, version: ">=2.7,<4.0"}
+  target: {name: nf-core/epitopeprediction, version: ">=2.3,<4.0"}
+parameters:
+  metadata: {type: path, required: true}
+sources:
+  hits:        {type: file_glob, pattern: "${source:params:outdir}/*.tsv"}
+  sample_meta: {type: tabular,   path: "${self.metadata}"}
+pipeline:
+  - {type: join, left: hits, right: sample_meta, left_on: _stem, right_on: Sample, as: joined}
+columns:
+  sample:    ${joined.Sample}
+  alleles:   ${joined.alleles}
+  mhc_class: ${joined.mhc_class}
+  filename:  ${joined._path}
+```
+
+```yaml
+# metapipeline.yml
+workflows:
+  - {id: n01, name: nf-core/mhcquant,         version: dev, params: {outdir: out1}}
+  - {id: n02, name: nf-core/epitopeprediction, version: dev, params: {input: "${e01}", outdir: out2}}
+transitions:
+  - id: e01
+    source: n01
+    target: n02
+    adapter:
+      use: mhcquant_to_epitopeprediction
+      with:
+        metadata: ./sample_metadata.tsv
+```
+
+Primitives: `file_glob` and `tabular` sources; `join` and `explode` ops.
+Reference grammar: `${source:params:k}`, `${target:params:k}`, `${self.k}`,
+`${stream.col}` inside adapter YAML; `${wf:params:k}` and `${transition_id}`
+inside metapipeline YAML.
+
+
 ## Editor
 
 This project features a small editor which intends to ease the creation and updating
