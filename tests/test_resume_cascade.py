@@ -29,7 +29,7 @@ version: 0.1.0
 requires:
   source: {name: nf-core/mhcquant, version: ">=2.7,<4.0"}
   target: {name: nf-core/epitopeprediction, version: ">=2.3,<4.0"}
-parameters:
+accepts:
   metadata: {type: path, required: true}
 sources:
   hits:

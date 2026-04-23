@@ -29,7 +29,7 @@ class ConnectorExecutor:
         self.transition_id = transition_id
 
     def execute(self, defn: ConnectorDef, use: ConnectorUse, src_wf, tgt_wf) -> Path:
-        self._validate_parameters(defn, use)
+        self._validate_accepts(defn, use)
         ctx = ConnectorRefContext(
             source_params=dict(src_wf.params or {}),
             target_params=dict(tgt_wf.params or {}),
@@ -80,8 +80,8 @@ class ConnectorExecutor:
         return out_path
 
     @staticmethod
-    def _validate_parameters(defn: ConnectorDef, use: ConnectorUse) -> None:
-        for name, spec in defn.parameters.items():
+    def _validate_accepts(defn: ConnectorDef, use: ConnectorUse) -> None:
+        for name, spec in defn.accepts.items():
             if spec.required and name not in use.with_:
                 raise ValueError(
                     f"connector {defn.id!r}: required parameter {name!r} not "

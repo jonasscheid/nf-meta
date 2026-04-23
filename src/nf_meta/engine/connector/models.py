@@ -54,7 +54,7 @@ class ConnectorDef(BaseModel):
     id: str
     version: str
     requires: Dict[Literal["source", "target"], VersionRequirement]
-    parameters: Dict[str, ConnectorParameter] = Field(default_factory=dict)
+    accepts: Dict[str, ConnectorParameter] = Field(default_factory=dict)
     sources: Dict[str, Dict[str, Any]]
     pipeline: List[Dict[str, Any]] = Field(default_factory=list)
     columns: Dict[str, str]

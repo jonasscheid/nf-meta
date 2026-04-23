@@ -4,9 +4,9 @@ requires:
   source: {name: nf-core/mhcquant,          version: ">=3.0.0,<4.0.0"}
   target: {name: nf-core/epitopeprediction, version: ">=3.0.0,<4.0.0"}
 
-parameters:
+accepts:
   metadata:
-    description: Per-sample TSV with `Sample`, `alleles`, `mhc_class` columns.
+    description: Per-sample TSV with `sample`, `alleles`, `mhc_class` columns.
     type: path
     required: true
 
@@ -23,7 +23,7 @@ pipeline:
     left: hits
     right: sample_meta
     left_on: _stem
-    right_on: Sample
+    right_on: sample
     as: joined
 
 columns:

@@ -20,7 +20,7 @@ def make_def(**overrides):
             "source": {"name": "nf-core/mhcquant", "version": ">=2.7,<4.0"},
             "target": {"name": "nf-core/epitopeprediction", "version": ">=2.3"},
         },
-        parameters={"metadata": {"type": "path", "required": True}},
+        accepts={"metadata": {"type": "path", "required": True}},
         sources={
             "hits": {"type": "file_glob", "pattern": "${source:params:outdir}/*.tsv"},
             "meta": {"type": "tabular", "path": "${self.metadata}"},

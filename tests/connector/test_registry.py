@@ -21,7 +21,7 @@ def test_loads_one_connector(connector_dir):
         requires:
           source: {name: up, version: ">=1.0"}
           target: {name: down, version: ">=1.0"}
-        parameters: {}
+        accepts: {}
         sources:
           hits: {type: file_glob, pattern: "*.tsv"}
         pipeline: []
@@ -46,7 +46,7 @@ def test_duplicate_id_raises(connector_dir):
         requires:
           source: {name: a, version: ">=1.0"}
           target: {name: b, version: ">=1.0"}
-        parameters: {}
+        accepts: {}
         sources: {h: {type: file_glob, pattern: "*.tsv"}}
         pipeline: []
         columns:
@@ -71,7 +71,7 @@ def test_all_ids_lists_connectors(connector_dir):
         requires:
           source: {name: a, version: ">=1.0"}
           target: {name: b, version: ">=1.0"}
-        parameters: {}
+        accepts: {}
         sources: {h: {type: file_glob, pattern: "*.tsv"}}
         pipeline: []
         columns:

@@ -843,7 +843,7 @@ class TestConnectorDef:
                 "source": {"name": "a", "version": ">=1.0"},
                 "target": {"name": "b", "version": ">=1.0"},
             },
-            parameters={},
+            accepts={},
             sources={"hits": {"type": "file_glob", "pattern": "*.tsv"}},
             pipeline=[],
             columns={"sample": "${hits._stem}"},
@@ -856,7 +856,7 @@ class TestConnectorDef:
             ConnectorDef(
                 id="x", version="0.1.0",
                 requires={"target": {"name": "b", "version": ">=1.0"}},
-                parameters={},
+                accepts={},
                 sources={"h": {"type": "file_glob", "pattern": "*.tsv"}},
                 pipeline=[],
                 columns={"s": "x"},
@@ -869,7 +869,7 @@ class TestConnectorDef:
                 id="x", version="0.1.0",
                 requires={"source": {"name": "a", "version": ">=1.0"},
                           "target": {"name": "b", "version": ">=1.0"}},
-                parameters={},
+                accepts={},
                 sources={"hits": {"type": "file_glob", "pattern": "*.tsv"}},
                 pipeline=[],
                 columns={"sample": "${unknown.col}"},
@@ -882,7 +882,7 @@ class TestConnectorDef:
                 id="x", version="0.1.0",
                 requires={"source": {"name": "a", "version": ">=1.0"},
                           "target": {"name": "b", "version": ">=1.0"}},
-                parameters={},
+                accepts={},
                 sources={"hits": {"type": "file_glob", "pattern": "*.tsv"},
                          "meta": {"type": "tabular", "path": "m.tsv"}},
                 pipeline=[],
@@ -894,7 +894,7 @@ class TestConnectorDef:
             id="x", version="0.1.0",
             requires={"source": {"name": "a", "version": ">=1.0"},
                       "target": {"name": "b", "version": ">=1.0"}},
-            parameters={},
+            accepts={},
             sources={"hits": {"type": "file_glob", "pattern": "*.tsv"}},
             pipeline=[],
             columns={"sample": "${hits._stem}", "path": "${hits._path}"},
@@ -906,7 +906,7 @@ class TestConnectorDef:
             id="x", version="0.1.0",
             requires={"source": {"name": "a", "version": ">=1.0"},
                       "target": {"name": "b", "version": ">=1.0"}},
-            parameters={},
+            accepts={},
             sources={
                 "hits": {"type": "file_glob", "pattern": "*.tsv"},
                 "meta": {"type": "tabular", "path": "m.tsv"},
@@ -994,7 +994,7 @@ class ConnectorDef(BaseModel):
     id: str
     version: str
     requires: Dict[Literal["source", "target"], VersionRequirement]
-    parameters: Dict[str, ConnectorParameter] = Field(default_factory=dict)
+    accepts: Dict[str, ConnectorParameter] = Field(default_factory=dict)
     sources: Dict[str, Dict[str, Any]]              # raw source configs
     pipeline: List[Dict[str, Any]] = Field(default_factory=list)  # raw op configs
     columns: Dict[str, str]
@@ -1103,7 +1103,7 @@ def test_loads_one_connector(connector_dir):
         requires:
           source: {name: up, version: ">=1.0"}
           target: {name: down, version: ">=1.0"}
-        parameters: {}
+        accepts: {}
         sources:
           hits: {type: file_glob, pattern: "*.tsv"}
         pipeline: []
@@ -1128,7 +1128,7 @@ def test_duplicate_id_raises(connector_dir):
         requires:
           source: {name: a, version: ">=1.0"}
           target: {name: b, version: ">=1.0"}
-        parameters: {}
+        accepts: {}
         sources: {h: {type: file_glob, pattern: "*.tsv"}}
         pipeline: []
         columns: {s: ${h._stem}}
@@ -1152,7 +1152,7 @@ def test_all_ids_lists_connectors(connector_dir):
         requires:
           source: {name: a, version: ">=1.0"}
           target: {name: b, version: ">=1.0"}
-        parameters: {}
+        accepts: {}
         sources: {h: {type: file_glob, pattern: "*.tsv"}}
         pipeline: []
         columns: {s: ${h._stem}}
@@ -1262,7 +1262,7 @@ def make_def(**overrides):
             "source": {"name": "nf-core/mhcquant", "version": ">=2.7,<4.0"},
             "target": {"name": "nf-core/epitopeprediction", "version": ">=2.3"},
         },
-        parameters={"metadata": {"type": "path", "required": True}},
+        accepts={"metadata": {"type": "path", "required": True}},
         sources={
             "hits": {"type": "file_glob", "pattern": "${source:params:outdir}/*.tsv"},
             "meta": {"type": "tabular", "path": "${self.metadata}"},
@@ -1397,7 +1397,7 @@ class ConnectorExecutor:
         self.transition_id = transition_id
 
     def execute(self, defn: ConnectorDef, use: ConnectorUse, src_wf, tgt_wf) -> Path:
-        self._validate_parameters(defn, use)
+        self._validate_accepts(defn, use)
         ctx = ConnectorRefContext(
             source_params=dict(src_wf.params or {}),
             target_params=dict(tgt_wf.params or {}),
@@ -1457,8 +1457,8 @@ class ConnectorExecutor:
     # -- helpers -------------------------------------------------------------
 
     @staticmethod
-    def _validate_parameters(defn: ConnectorDef, use: ConnectorUse) -> None:
-        for name, spec in defn.parameters.items():
+    def _validate_accepts(defn: ConnectorDef, use: ConnectorUse) -> None:
+        for name, spec in defn.accepts.items():
             if spec.required and name not in use.with_:
                 raise ValueError(
                     f"connector {defn.id!r}: required parameter {name!r} not "
@@ -1702,7 +1702,7 @@ version: 0.1.0
 requires:
   source: {name: nf-core/mhcquant, version: ">=2.7,<4.0"}
   target: {name: nf-core/epitopeprediction, version: ">=2.3,<4.0"}
-parameters:
+accepts:
   metadata: {type: path, required: true}
 sources:
   hits:
@@ -2002,7 +2002,7 @@ requires:
   source: {name: nf-core/mhcquant,         version: ">=2.7,<4.0"}
   target: {name: nf-core/epitopeprediction, version: ">=2.3,<4.0"}
 
-parameters:
+accepts:
   metadata:
     description: Per-sample TSV with `Sample`, `alleles`, `mhc_class` columns.
     type: path
@@ -2226,7 +2226,7 @@ version: 0.1.0
 requires:
   source: {name: nf-core/mhcquant, version: ">=2.7,<4.0"}
   target: {name: nf-core/epitopeprediction, version: ">=2.3,<4.0"}
-parameters:
+accepts:
   metadata: {type: path, required: true}
 sources:
   hits:        {type: file_glob, pattern: "${source:params:outdir}/*.tsv"}
@@ -2270,7 +2270,7 @@ Edit `CLAUDE.md` — replace the existing "L4 connectors" section with:
 
 Connectors live in `./connectors/<id>.yaml` (resolved relative to the metapipeline YAML). Each declares:
 - `id`, `version`, `requires` (source/target envelopes, PEP440 specifiers)
-- `parameters` (contract with the caller — required params must appear in the transition's `with:` block)
+- `accepts` (contract with the caller — required params must appear in the transition's `with:` block)
 - `sources` — named row-streams (`FileGlob` → one row per matched file with `_stem`/`_path`/`_name`; `TabularFile` → one row per CSV/TSV row)
 - `pipeline` — ordered list of ops (`Join` on left_on/right_on; `Explode` a column on a delimiter); each op names its result via `as:`
 - `columns` — the output samplesheet schema; literals (`mhc_class: I`) or column refs (`sample: ${joined.Sample}`). All column refs must target exactly one stream — that stream becomes the output row source.
@@ -2344,7 +2344,7 @@ git add -A && git commit -m "cleanup: residual L4 references"
 - **Placeholders.** Scanned — every "Step N" has either concrete code, a concrete command, or a concrete assertion. No TBDs.
 - **Type consistency.** `ConnectorDef.requires: Dict[Literal["source","target"], VersionRequirement]` is used the same way in Tasks 5, 6, and 10. `ConnectorUse.with_` with alias `with` is consistent across Tasks 5, 7, 8, 10. `ConnectorExecutor.execute(defn, use, src_wf, tgt_wf)` signature matches Tasks 7 and 10.
 - **Two things worth flagging as future follow-ups (NOT in this plan):**
-  1. Editor UI support for browsing the connector registry + generating the `with:` form from `parameters:` — pure frontend work, should be its own plan.
+  1. Editor UI support for browsing the connector registry + generating the `with:` form from `accepts:` — pure frontend work, should be its own plan.
   2. User-global connector path (`~/.config/nf-meta/connectors/`) — deferred as agreed; additive when it comes.
 
 ---
