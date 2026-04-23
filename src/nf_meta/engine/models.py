@@ -90,7 +90,7 @@ class Workflow(BaseModel):
     description: Optional[str] = None
     position: Optional[Position] = Field(default=Position(x=0, y=0))
     params_file: Optional[ExistingYamlFile] = None
-    params: Optional[dict[str, str]] = None
+    params: Optional[dict[str, Any]] = None
     config_file: Optional[ExistingNfConfigFile] = None
     profile: Optional[str] = None
 
