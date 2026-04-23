@@ -1,0 +1,33 @@
+id: mhcquant_to_epitopeprediction
+version: 0.1.0
+requires:
+  source: {name: nf-core/mhcquant,          version: ">=2.7,<4.0"}
+  target: {name: nf-core/epitopeprediction, version: ">=2.3,<4.0"}
+
+parameters:
+  metadata:
+    description: Per-sample TSV with `Sample`, `alleles`, `mhc_class` columns.
+    type: path
+    required: true
+
+sources:
+  hits:
+    type: file_glob
+    pattern: ${source:params:outdir}/*.tsv
+  sample_meta:
+    type: tabular
+    path: ${self.metadata}
+
+pipeline:
+  - type: join
+    left: hits
+    right: sample_meta
+    left_on: _stem
+    right_on: Sample
+    as: joined
+
+columns:
+  sample:    ${joined.Sample}
+  alleles:   ${joined.alleles}
+  mhc_class: ${joined.mhc_class}
+  filename:  ${joined._path}

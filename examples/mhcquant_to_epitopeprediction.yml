@@ -1,0 +1,32 @@
+config_version: 0.0.1
+globals:
+  profile: docker
+
+workflows:
+  - id: n01
+    name: nf-core/mhcquant
+    version: dev
+    profile: test,docker
+    params:
+      outdir: results_mhcquant
+
+  - id: n02
+    name: nf-core/epitopeprediction
+    version: dev
+    profile: docker
+    params:
+      input: ${e01}
+      outdir: results_epitopeprediction
+      tools: mhcnuggets
+      mhc_class: I
+      min_peptide_length_classI: 9
+      max_peptide_length_classI: 10
+
+transitions:
+  - id: e01
+    source: n01
+    target: n02
+    adapter:
+      use: mhcquant_to_epitopeprediction
+      with:
+        metadata: ./sample_metadata.tsv
