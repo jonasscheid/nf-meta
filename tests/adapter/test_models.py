@@ -130,3 +130,13 @@ class TestAdapterUse:
     def test_defaults_with_to_empty(self):
         u = AdapterUse(use="x")
         assert u.with_ == {}
+
+
+def test_transition_with_adapter_use_roundtrip():
+    from nf_meta.engine.models import Transition
+    t = Transition(source="n01", target="n02",
+                   adapter=AdapterUse(use="my_adapter",
+                                      **{"with": {"metadata": "./m.tsv"}}))
+    dumped = t.model_dump(by_alias=True, exclude_none=True)
+    assert dumped["adapter"]["use"] == "my_adapter"
+    assert dumped["adapter"]["with"] == {"metadata": "./m.tsv"}

@@ -18,6 +18,7 @@ from pydantic_core import InitErrorDetails, PydanticCustomError, ValidationError
 import yaml
 
 from nf_meta.engine.nf_core_utils import get_nfcore_pipelines, url_exists
+from nf_meta.engine.adapter.models import AdapterUse
 
 logger = logging.getLogger()
 
@@ -218,6 +219,7 @@ class Transition(BaseModel):
     id: str = Field(default_factory=lambda: "e" + create_id())
     target: str
     source: str
+    adapter: Optional["AdapterUse"] = None
 
     def model_dump_display(self) -> dict:
         return self.model_dump(exclude_none=False)
