@@ -27,7 +27,7 @@ pipeline:
     as: joined
 
 columns:
-  sample:    ${joined.Sample}
+  sample:    ${joined.sample}
   alleles:   ${joined.alleles}
   mhc_class: ${joined.mhc_class}
   filename:  ${joined._path}
