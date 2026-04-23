@@ -13,6 +13,7 @@ from typing import Optional, Protocol
 from pathlib import Path
 from nf_meta.engine.graph import MetaworkflowGraph
 from nf_meta.engine.models import Workflow, GlobalOptions
+from nf_meta.engine.adapter.refs import METAPIPELINE_PATTERN
 
 import yaml
 from rich.live import Live
@@ -23,6 +24,22 @@ from rich.console import Console, Group
 
 logger = logging.getLogger(__name__)
 console = Console()
+
+
+def substitute_transition_refs(value: str, bindings: dict[str, str]) -> str:
+    """
+    Replace ${transition_id} (bare, no colon) with the corresponding output
+    path from `bindings`. Workflow param refs (${wf:params:key}) are left alone.
+    """
+    def repl(m):
+        ident, param_key = m.group(1), m.group(2)
+        if param_key is not None:
+            return m.group(0)
+        if ident not in bindings:
+            raise KeyError(f"unknown transition id in ref: {ident!r}")
+        return str(bindings[ident])
+
+    return METAPIPELINE_PATTERN.sub(repl, str(value))
 
 class Runners(StrEnum):
     PYTHON = "python"
