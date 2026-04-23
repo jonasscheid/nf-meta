@@ -1,5 +1,5 @@
 import pytest
-from nf_meta.engine.adapter.ops import Join, Explode, build_op
+from nf_meta.engine.connector.ops import Join, Explode, build_op
 
 
 class TestJoin:

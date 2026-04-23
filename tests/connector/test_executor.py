@@ -1,8 +1,8 @@
 import csv
 from pathlib import Path
 import pytest
-from nf_meta.engine.adapter.executor import AdapterExecutor
-from nf_meta.engine.adapter.models import AdapterDef, AdapterUse
+from nf_meta.engine.connector.executor import ConnectorExecutor
+from nf_meta.engine.connector.models import ConnectorDef, ConnectorUse
 
 
 class FakeWorkflow:
@@ -14,7 +14,7 @@ class FakeWorkflow:
 
 def make_def(**overrides):
     base = dict(
-        id="test_adapter",
+        id="test_connector",
         version="0.1.0",
         requires={
             "source": {"name": "nf-core/mhcquant", "version": ">=2.7,<4.0"},
@@ -35,7 +35,7 @@ def make_def(**overrides):
         },
     )
     base.update(overrides)
-    return AdapterDef(**base)
+    return ConnectorDef(**base)
 
 
 def test_executor_runs_and_writes_samplesheet(fake_mhcquant_outdir, tsv_factory, tmp_path):
@@ -45,12 +45,12 @@ def test_executor_runs_and_writes_samplesheet(fake_mhcquant_outdir, tsv_factory,
         {"Sample": "HepG2_A_3", "alleles": "HLA-B*07:02", "mhc_class": "I"},
     ])
     d = make_def()
-    use = AdapterUse(use="test_adapter", **{"with": {"metadata": str(meta)}})
+    use = ConnectorUse(use="test_connector", **{"with": {"metadata": str(meta)}})
     src_wf = FakeWorkflow("nf-core/mhcquant", "dev",
                           {"outdir": str(fake_mhcquant_outdir)})
     tgt_wf = FakeWorkflow("nf-core/epitopeprediction", "dev", {})
 
-    ex = AdapterExecutor(cache_root=tmp_path / "cache", transition_id="e01")
+    ex = ConnectorExecutor(cache_root=tmp_path / "cache", transition_id="e01")
     out_path = ex.execute(d, use, src_wf, tgt_wf)
 
     assert out_path.exists()
@@ -67,12 +67,12 @@ def test_cache_hit_on_second_call_same_inputs(fake_mhcquant_outdir, tsv_factory,
         for s in ("HepG2_A_1", "HepG2_A_2", "HepG2_A_3")
     ])
     d = make_def()
-    use = AdapterUse(use="test_adapter", **{"with": {"metadata": str(meta)}})
+    use = ConnectorUse(use="test_connector", **{"with": {"metadata": str(meta)}})
     src_wf = FakeWorkflow("nf-core/mhcquant", "dev",
                           {"outdir": str(fake_mhcquant_outdir)})
     tgt_wf = FakeWorkflow("nf-core/epitopeprediction", "dev", {})
 
-    ex = AdapterExecutor(cache_root=tmp_path / "cache", transition_id="e01")
+    ex = ConnectorExecutor(cache_root=tmp_path / "cache", transition_id="e01")
     p1 = ex.execute(d, use, src_wf, tgt_wf)
     mt1 = p1.stat().st_mtime_ns
     p2 = ex.execute(d, use, src_wf, tgt_wf)
@@ -94,20 +94,20 @@ def test_cache_invalidates_on_param_change(fake_mhcquant_outdir, tsv_factory, tm
                           {"outdir": str(fake_mhcquant_outdir)})
     tgt_wf = FakeWorkflow("nf-core/epitopeprediction", "dev", {})
 
-    ex = AdapterExecutor(cache_root=tmp_path / "cache", transition_id="e01")
-    p1 = ex.execute(d, AdapterUse(use="x", **{"with": {"metadata": str(meta1)}}),
+    ex = ConnectorExecutor(cache_root=tmp_path / "cache", transition_id="e01")
+    p1 = ex.execute(d, ConnectorUse(use="x", **{"with": {"metadata": str(meta1)}}),
                     src_wf, tgt_wf)
-    p2 = ex.execute(d, AdapterUse(use="x", **{"with": {"metadata": str(meta2)}}),
+    p2 = ex.execute(d, ConnectorUse(use="x", **{"with": {"metadata": str(meta2)}}),
                     src_wf, tgt_wf)
     assert p1 != p2  # different metadata → different output path
 
 
 def test_missing_required_parameter_fails(tmp_path, fake_mhcquant_outdir):
     d = make_def()
-    use = AdapterUse(use="test_adapter")  # no 'with' → missing required 'metadata'
+    use = ConnectorUse(use="test_connector")  # no 'with' → missing required 'metadata'
     src_wf = FakeWorkflow("nf-core/mhcquant", "dev",
                           {"outdir": str(fake_mhcquant_outdir)})
     tgt_wf = FakeWorkflow("nf-core/epitopeprediction", "dev", {})
-    ex = AdapterExecutor(cache_root=tmp_path / "cache", transition_id="e01")
+    ex = ConnectorExecutor(cache_root=tmp_path / "cache", transition_id="e01")
     with pytest.raises(ValueError, match="required.*metadata"):
         ex.execute(d, use, src_wf, tgt_wf)

@@ -1,8 +1,8 @@
 """
-Pydantic models for L3 adapters:
+Pydantic models for L3 connectors:
 
-AdapterDef — loaded from an adapter YAML in ./adapters/<id>.yaml.
-AdapterUse — lives on Transition; references an adapter by id + caller-supplied params.
+ConnectorDef — loaded from an connector YAML in ./connectors/<id>.yaml.
+ConnectorUse — lives on Transition; references an connector by id + caller-supplied params.
 VersionRequirement — a (name, PEP440 specifier) pair for source/target envelope checks.
 """
 from typing import Any, Dict, List, Literal, Optional
@@ -11,7 +11,7 @@ from packaging.specifiers import SpecifierSet, InvalidSpecifier
 from packaging.version import Version, InvalidVersion
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from .refs import parse_adapter_refs
+from .refs import parse_connector_refs
 
 
 class VersionRequirement(BaseModel):
@@ -39,22 +39,22 @@ class VersionRequirement(BaseModel):
         return True, None
 
 
-class AdapterParameter(BaseModel):
+class ConnectorParameter(BaseModel):
     description: str = ""
     type: Literal["path", "string", "integer", "float", "boolean"] = "string"
     required: bool = True
     default: Optional[Any] = None
 
 
-class AdapterDef(BaseModel):
+class ConnectorDef(BaseModel):
     """
-    The definition loaded from ./adapters/<id>.yaml. Immutable schema + pipeline;
-    caller-specific values come in via AdapterUse.with_.
+    The definition loaded from ./connectors/<id>.yaml. Immutable schema + pipeline;
+    caller-specific values come in via ConnectorUse.with_.
     """
     id: str
     version: str
     requires: Dict[Literal["source", "target"], VersionRequirement]
-    parameters: Dict[str, AdapterParameter] = Field(default_factory=dict)
+    parameters: Dict[str, ConnectorParameter] = Field(default_factory=dict)
     sources: Dict[str, Dict[str, Any]]
     pipeline: List[Dict[str, Any]] = Field(default_factory=list)
     columns: Dict[str, str]
@@ -80,7 +80,7 @@ class AdapterDef(BaseModel):
         }
         pinned: Optional[str] = None
         for col, tmpl in self.columns.items():
-            for kind, head, _ in parse_adapter_refs(tmpl):
+            for kind, head, _ in parse_connector_refs(tmpl):
                 if kind == "column":
                     if head not in known_streams:
                         raise ValueError(
@@ -106,8 +106,8 @@ class AdapterDef(BaseModel):
         return self
 
 
-class AdapterUse(BaseModel):
-    """The per-transition invocation: adapter id + user-supplied params."""
+class ConnectorUse(BaseModel):
+    """The per-transition invocation: connector id + user-supplied params."""
     use: str
     with_: Dict[str, Any] = Field(default_factory=dict, alias="with")
 

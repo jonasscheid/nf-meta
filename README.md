@@ -14,7 +14,7 @@ The most important keys for a metapipeline in this format are:
 * `transitions` - describe the flow through the metapipelines
 * `globals` - defines settings that apply to all workflows
 
-More sections could follow, potentially starting with a sort of `adapter` key,
+More sections could follow, potentially starting with a sort of `connector` key,
 where transitions or Groovy glue code is described.
 
 ```{yaml}
@@ -54,15 +54,15 @@ To enable referencing fields form other workflows, constructs like could be made
 ```
 
 
-## Adapters
+## Connectors
 
-Adapters bridge pipelines whose output/input schemas don't directly line up.
-An adapter is a small YAML in `./adapters/<id>.yaml` describing how to read
+Connectors bridge pipelines whose output/input schemas don't directly line up.
+An connector is a small YAML in `./connectors/<id>.yaml` describing how to read
 upstream outputs, optionally join with user-provided metadata, and produce a
-downstream samplesheet. Adapters are referenced by id in the metapipeline.
+downstream samplesheet. Connectors are referenced by id in the metapipeline.
 
 ```yaml
-# adapters/mhcquant_to_epitopeprediction.yaml
+# connectors/mhcquant_to_epitopeprediction.yaml
 id: mhcquant_to_epitopeprediction
 version: 0.1.0
 requires:
@@ -91,7 +91,7 @@ transitions:
   - id: e01
     source: n01
     target: n02
-    adapter:
+    connector:
       use: mhcquant_to_epitopeprediction
       with:
         metadata: ./sample_metadata.tsv
@@ -99,7 +99,7 @@ transitions:
 
 Primitives: `file_glob` and `tabular` sources; `join` and `explode` ops.
 Reference grammar: `${source:params:k}`, `${target:params:k}`, `${self.k}`,
-`${stream.col}` inside adapter YAML; `${wf:params:k}` and `${transition_id}`
+`${stream.col}` inside connector YAML; `${wf:params:k}` and `${transition_id}`
 inside metapipeline YAML.
 
 

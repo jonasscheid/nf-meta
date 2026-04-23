@@ -1,5 +1,5 @@
 """
-Source primitives: produce streams of row dicts for the adapter pipeline.
+Source primitives: produce streams of row dicts for the connector pipeline.
 
 FileGlob    — one row per file matching a glob; injects _stem and _path.
 TabularFile — one row per row in a CSV/TSV with a header.

@@ -13,7 +13,7 @@ from typing import Optional, Protocol
 from pathlib import Path
 from nf_meta.engine.graph import MetaworkflowGraph
 from nf_meta.engine.models import Workflow, GlobalOptions
-from nf_meta.engine.adapter.refs import METAPIPELINE_PATTERN
+from nf_meta.engine.connector.refs import METAPIPELINE_PATTERN
 
 import yaml
 from rich.live import Live
@@ -58,14 +58,14 @@ def run_metapipeline(
         runner_name: Runners,
         resume=False,
         verbose=True,
-        adapter_registry=None,
+        connector_registry=None,
     ) -> None:
     logger.info("Started runner")
 
     runner = None
     match runner_name:
         case Runners.PYTHON:
-            runner = SimplePythonRunner(adapter_registry=adapter_registry)
+            runner = SimplePythonRunner(connector_registry=connector_registry)
         case _:
             raise NotImplementedError("Requested runner not implemented yet")
 
@@ -91,11 +91,11 @@ class SimplePythonRunner:
     OUT_FILE = "OUT.txt"
     ERROR_FILE = "ERROR.txt"
 
-    def __init__(self, tempdir=".nf-meta-cache", adapter_registry=None):
+    def __init__(self, tempdir=".nf-meta-cache", connector_registry=None):
         self.tempdir = Path(tempdir)
         self.tempdir.mkdir(parents=True, exist_ok=True)
         self.executable = self._check_nextflow()
-        self.adapter_registry = adapter_registry
+        self.connector_registry = connector_registry
     
     @contextmanager
     def _chdir(self, path: Path):
@@ -268,29 +268,29 @@ class SimplePythonRunner:
         hash = hashlib.sha256(config_str.encode()).hexdigest()[:8]
         return hash
 
-    def _apply_adapters(self, wf, graph):
+    def _apply_connectors(self, wf, graph):
         """
-        Run all adapters on incoming transitions to `wf`, collect their output
+        Run all connectors on incoming transitions to `wf`, collect their output
         paths into a {transition_id -> path_str} bindings dict, then substitute
         ${transition_id} refs in the workflow's params against those bindings.
 
         Returns a clone of `wf` with ${e01}-style refs resolved. The clone's
-        `hash()` picks up the adapter-driven path so nf-meta's coarse skip
+        `hash()` picks up the connector-driven path so nf-meta's coarse skip
         invalidates correctly on upstream change.
         """
-        from nf_meta.engine.adapter import AdapterExecutor
+        from nf_meta.engine.connector import ConnectorExecutor
 
         incoming = graph.incoming_transitions(wf.id)
         bindings: dict[str, str] = {}
 
         for tr in incoming:
-            if tr.adapter is None:
+            if tr.connector is None:
                 continue
-            if self.adapter_registry is None:
+            if self.connector_registry is None:
                 raise NfMetaRunnerError(
-                    f"transition {tr.id} uses adapter but no registry was provided"
+                    f"transition {tr.id} uses connector but no registry was provided"
                 )
-            defn = self.adapter_registry.get(tr.adapter.use)
+            defn = self.connector_registry.get(tr.connector.use)
             src_wf = graph.get_workflow_by_id(tr.source)
             tgt_wf = graph.get_workflow_by_id(tr.target)
 
@@ -300,13 +300,13 @@ class SimplePythonRunner:
                     ok, msg = req.accepts(side_wf)
                     if not ok:
                         raise NfMetaRunnerError(
-                            f"adapter {defn.id!r} {role} envelope: {msg}"
+                            f"connector {defn.id!r} {role} envelope: {msg}"
                         )
                     elif msg:
-                        logger.warning(f"adapter {defn.id!r} {role}: {msg}")
+                        logger.warning(f"connector {defn.id!r} {role}: {msg}")
 
-            ex = AdapterExecutor(cache_root=self.tempdir, transition_id=tr.id)
-            out_path = ex.execute(defn, tr.adapter, src_wf, tgt_wf)
+            ex = ConnectorExecutor(cache_root=self.tempdir, transition_id=tr.id)
+            out_path = ex.execute(defn, tr.connector, src_wf, tgt_wf)
             bindings[tr.id] = str(out_path)
 
         clone = wf.model_copy(deep=True)
@@ -323,7 +323,7 @@ class SimplePythonRunner:
         for i, wf in enumerate(workflows):
             step_label = f"Step {i+1}/{len(workflows)} - {wf.name}"
 
-            wf = self._apply_adapters(wf, graph)
+            wf = self._apply_connectors(wf, graph)
             wf = self._resolve_param_references(wf, graph)
             logger.debug(f"Resolved workflow {wf.id}")
 

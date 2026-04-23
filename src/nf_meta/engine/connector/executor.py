@@ -1,5 +1,5 @@
 """
-AdapterExecutor: given an AdapterDef + AdapterUse + source/target workflows,
+ConnectorExecutor: given an ConnectorDef + ConnectorUse + source/target workflows,
 materialize the output samplesheet and return its path. Handles caching
 (skip when inputs+params+definition all unchanged) and the identity hash that
 makes the resume cascade work.
@@ -9,10 +9,10 @@ import hashlib
 import json
 from pathlib import Path
 
-from .models import AdapterDef, AdapterUse
+from .models import ConnectorDef, ConnectorUse
 from .refs import (
-    AdapterRefContext,
-    substitute_adapter_refs,
+    ConnectorRefContext,
+    substitute_connector_refs,
     substitute_column_refs,
 )
 from .sources import build_source
@@ -23,14 +23,14 @@ MARKER_OK = "OK"
 MARKER_ERR = "ERROR"
 
 
-class AdapterExecutor:
+class ConnectorExecutor:
     def __init__(self, cache_root: Path, transition_id: str):
         self.cache_root = Path(cache_root)
         self.transition_id = transition_id
 
-    def execute(self, defn: AdapterDef, use: AdapterUse, src_wf, tgt_wf) -> Path:
+    def execute(self, defn: ConnectorDef, use: ConnectorUse, src_wf, tgt_wf) -> Path:
         self._validate_parameters(defn, use)
-        ctx = AdapterRefContext(
+        ctx = ConnectorRefContext(
             source_params=dict(src_wf.params or {}),
             target_params=dict(tgt_wf.params or {}),
             self_params=use.with_,
@@ -48,7 +48,7 @@ class AdapterExecutor:
         identity = self._identity_hash(defn, use, streams)
         cache_dir = (
             self.cache_root
-            / f"adapter_{self.transition_id}_{defn.id}_{defn.version}_{identity}"
+            / f"connector_{self.transition_id}_{defn.id}_{defn.version}_{identity}"
         ).resolve()
         out_path = cache_dir / OUT_FILE
 
@@ -80,26 +80,26 @@ class AdapterExecutor:
         return out_path
 
     @staticmethod
-    def _validate_parameters(defn: AdapterDef, use: AdapterUse) -> None:
+    def _validate_parameters(defn: ConnectorDef, use: ConnectorUse) -> None:
         for name, spec in defn.parameters.items():
             if spec.required and name not in use.with_:
                 raise ValueError(
-                    f"adapter {defn.id!r}: required parameter {name!r} not "
+                    f"connector {defn.id!r}: required parameter {name!r} not "
                     f"supplied by transition's `with:` block"
                 )
 
     @staticmethod
-    def _substitute_dict(cfg: dict, ctx: AdapterRefContext) -> dict:
+    def _substitute_dict(cfg: dict, ctx: ConnectorRefContext) -> dict:
         out = {}
         for k, v in cfg.items():
             if isinstance(v, str):
-                out[k] = substitute_adapter_refs(v, ctx)
+                out[k] = substitute_connector_refs(v, ctx)
             else:
                 out[k] = v
         return out
 
     @staticmethod
-    def _identity_hash(defn: AdapterDef, use: AdapterUse,
+    def _identity_hash(defn: ConnectorDef, use: ConnectorUse,
                        streams: dict[str, list[dict]]) -> str:
         h = hashlib.sha256()
         h.update(defn.id.encode())

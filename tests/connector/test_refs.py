@@ -1,9 +1,9 @@
 import pytest
-from nf_meta.engine.adapter.refs import (
+from nf_meta.engine.connector.refs import (
     parse_metapipeline_refs,
-    parse_adapter_refs,
-    substitute_adapter_refs,
-    AdapterRefContext,
+    parse_connector_refs,
+    substitute_connector_refs,
+    ConnectorRefContext,
 )
 
 
@@ -27,44 +27,44 @@ class TestMetapipelineRefs:
         assert parse_metapipeline_refs("just a literal") == []
 
 
-class TestAdapterRefs:
+class TestConnectorRefs:
     def test_source_ref(self):
-        assert parse_adapter_refs("${source:params:outdir}") == [
+        assert parse_connector_refs("${source:params:outdir}") == [
             ("workflow_side", "source", "outdir"),
         ]
 
     def test_target_ref(self):
-        assert parse_adapter_refs("${target:params:input}") == [
+        assert parse_connector_refs("${target:params:input}") == [
             ("workflow_side", "target", "input"),
         ]
 
     def test_self_ref(self):
-        assert parse_adapter_refs("${self.metadata}") == [("self", "metadata", None)]
+        assert parse_connector_refs("${self.metadata}") == [("self", "metadata", None)]
 
     def test_column_ref(self):
-        assert parse_adapter_refs("${joined.Sample}") == [("column", "joined", "Sample")]
+        assert parse_connector_refs("${joined.Sample}") == [("column", "joined", "Sample")]
 
 
-class TestSubstituteAdapterRefs:
+class TestSubstituteConnectorRefs:
     def test_substitutes_self_then_workflow(self):
-        ctx = AdapterRefContext(
+        ctx = ConnectorRefContext(
             source_params={"outdir": "/tmp/out"},
             target_params={},
             self_params={"metadata": "./meta.tsv"},
         )
-        out = substitute_adapter_refs(
+        out = substitute_connector_refs(
             "${source:params:outdir}/hits + ${self.metadata}",
             ctx,
         )
         assert out == "/tmp/out/hits + ./meta.tsv"
 
     def test_substitute_missing_self_raises(self):
-        ctx = AdapterRefContext({}, {}, self_params={})
+        ctx = ConnectorRefContext({}, {}, self_params={})
         with pytest.raises(KeyError, match="metadata"):
-            substitute_adapter_refs("${self.metadata}", ctx)
+            substitute_connector_refs("${self.metadata}", ctx)
 
     def test_column_refs_not_substituted(self):
-        """Column refs resolve later, per-row — substitute_adapter_refs leaves them alone."""
-        ctx = AdapterRefContext({}, {}, self_params={})
-        out = substitute_adapter_refs("${joined.Sample}", ctx)
+        """Column refs resolve later, per-row — substitute_connector_refs leaves them alone."""
+        ctx = ConnectorRefContext({}, {}, self_params={})
+        out = substitute_connector_refs("${joined.Sample}", ctx)
         assert out == "${joined.Sample}"

@@ -26,7 +26,7 @@ transitions:
   - id: e01
     source: n01
     target: n02
-    adapter:
+    connector:
       use: mhcquant_to_epitopeprediction
       with:
         metadata: ./sample_metadata.tsv

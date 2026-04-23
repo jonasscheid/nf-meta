@@ -1,4 +1,4 @@
-# L3 adapter e2e verification — 2026-04-23
+# L3 connector e2e verification — 2026-04-23
 
 Test case: examples/mhcquant_to_epitopeprediction.yml
 Pipelines: nf-core/mhcquant (test profile) → nf-core/epitopeprediction (mhcnuggets)
@@ -7,7 +7,7 @@ Pipelines: nf-core/mhcquant (test profile) → nf-core/epitopeprediction (mhcnug
 ```
 ▶ Step 1/2 - nf-core/mhcquant
 ✓ Step 1/2 - nf-core/mhcquant: Done
-▶ Adapter e01 (strict join, 1 mhcquant file → 1 metadata row → 1 samplesheet row)
+▶ Connector e01 (strict join, 1 mhcquant file → 1 metadata row → 1 samplesheet row)
 ▶ Step 2/2 - nf-core/epitopeprediction
 ✓ Step 2/2 - nf-core/epitopeprediction: Done
 ```
@@ -18,7 +18,7 @@ Produced predictions/HepG2_A.tsv with alleles HLA-A*02:01, HLA-B*07:02, HLA-C*07
 ↩ Step 1/2 - nf-core/mhcquant: Skipping (already done)
 ↩ Step 2/2 - nf-core/epitopeprediction: Skipping (already done)
 ```
-Both layers skip. Adapter cache hit implicit (same inputs+params → same output path → downstream hash unchanged).
+Both layers skip. Connector cache hit implicit (same inputs+params → same output path → downstream hash unchanged).
 
 ## Run 3 — metadata edited (alleles → HLA-A*03:01;HLA-B*08:02), `--resume`
 ```
@@ -26,7 +26,7 @@ Both layers skip. Adapter cache hit implicit (same inputs+params → same output
 ▶ Step 2/2 - nf-core/epitopeprediction                      ← downstream invalidated
 ✓ Step 2/2 - nf-core/epitopeprediction: Done
 ```
-New predictions use HLA-A*03:01 and HLA-B*08:02 alleles. Cascade verified: metadata change → adapter input fingerprint changes → adapter output path changes → downstream `params.input` changes → `Workflow.hash()` changes → coarse skip correctly invalidates only the downstream.
+New predictions use HLA-A*03:01 and HLA-B*08:02 alleles. Cascade verified: metadata change → connector input fingerprint changes → connector output path changes → downstream `params.input` changes → `Workflow.hash()` changes → coarse skip correctly invalidates only the downstream.
 
 ## Negative test — join mismatch caught at validation
 Initial sample_metadata.tsv had three rows (HepG2_A_1/_2/_3) but mhcquant's test profile produces one merged file (HepG2_A.tsv). Strict-join validation raised:

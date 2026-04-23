@@ -5,7 +5,7 @@ from nf_meta.engine.errors import GraphValidationError, ValidationError, format_
 from nf_meta.engine.runner import run_metapipeline, Runners, NfMetaRunnerError
 from nf_meta.engine.graph import MetaworkflowGraph
 from nf_meta.engine.session import start_session
-from nf_meta.engine.adapter import AdapterRegistry
+from nf_meta.engine.connector import ConnectorRegistry
 from nf_meta.editor import start_editor_backend
 
 @click.group()
@@ -48,10 +48,10 @@ def validate_config(config, verbose):
 def run(config, verbose, runner, resume):
     try:
         g = MetaworkflowGraph.from_file(config)
-        adapter_dir = Path(config).resolve().parent / "adapters"
-        registry = AdapterRegistry.from_dir(adapter_dir)
+        connector_dir = Path(config).resolve().parent / "connectors"
+        registry = ConnectorRegistry.from_dir(connector_dir)
         run_metapipeline(g, runner_name=runner, resume=resume,
-                         verbose=verbose, adapter_registry=registry)
+                         verbose=verbose, connector_registry=registry)
     except (GraphValidationError, ValidationError) as e:
         click.echo(format_errors_for_cli(e))
         raise SystemExit(1)

@@ -1,11 +1,11 @@
 """
-Two separate reference grammars — one for metapipeline YAML, one for adapter YAML.
+Two separate reference grammars — one for metapipeline YAML, one for connector YAML.
 
 Metapipeline:
   ${<wf_id>:params:<key>}  — existing, cross-workflow param
-  ${<transition_id>}       — NEW, resolves to a transition's adapter output path
+  ${<transition_id>}       — NEW, resolves to a transition's connector output path
 
-Adapter:
+Connector:
   ${source:params:<key>}   — source workflow of the containing transition
   ${target:params:<key>}   — target workflow
   ${self.<name>}           — caller-supplied parameter from `with:` block
@@ -20,9 +20,9 @@ from typing import Optional
 # group(1) = identifier; group(2) = param key if :params: form, else None
 METAPIPELINE_PATTERN = re.compile(r"\$\{([^:}.]+)(?::params:([^}]+))?\}")
 
-# Adapter: ${X:params:Y}, ${X.Y}, or bare ${X} (bare is allowed for extension — unused today)
+# Connector: ${X:params:Y}, ${X.Y}, or bare ${X} (bare is allowed for extension — unused today)
 # group(1) = head; group(2) = param key if :params:; group(3) = suffix key if .form
-ADAPTER_PATTERN = re.compile(r"\$\{([a-zA-Z_][a-zA-Z0-9_-]*)(?::params:([^}]+)|\.([^}]+))?\}")
+CONNECTOR_PATTERN = re.compile(r"\$\{([a-zA-Z_][a-zA-Z0-9_-]*)(?::params:([^}]+)|\.([^}]+))?\}")
 
 
 def parse_metapipeline_refs(value: str) -> list[tuple[str, str, Optional[str]]]:
@@ -41,16 +41,16 @@ def parse_metapipeline_refs(value: str) -> list[tuple[str, str, Optional[str]]]:
     return out
 
 
-def parse_adapter_refs(value: str) -> list[tuple[str, str, Optional[str]]]:
+def parse_connector_refs(value: str) -> list[tuple[str, str, Optional[str]]]:
     """
-    Extract adapter references. Returns (kind, head, key) tuples where kind is:
+    Extract connector references. Returns (kind, head, key) tuples where kind is:
       'workflow_side' for source/target (head='source' or 'target')
       'self'          for ${self.<name>}
       'column'        for ${<src>.<col>}
       'bare'          for ${<X>} with no suffix
     """
     out = []
-    for m in ADAPTER_PATTERN.finditer(str(value)):
+    for m in CONNECTOR_PATTERN.finditer(str(value)):
         head = m.group(1)
         param_key = m.group(2)
         dot_key = m.group(3)
@@ -67,14 +67,14 @@ def parse_adapter_refs(value: str) -> list[tuple[str, str, Optional[str]]]:
 
 
 @dataclass
-class AdapterRefContext:
-    """Values the adapter's non-column refs resolve against."""
+class ConnectorRefContext:
+    """Values the connector's non-column refs resolve against."""
     source_params: dict
     target_params: dict
     self_params: dict
 
 
-def substitute_adapter_refs(value: str, ctx: AdapterRefContext) -> str:
+def substitute_connector_refs(value: str, ctx: ConnectorRefContext) -> str:
     """
     Resolve ${source/target:params:…} and ${self.…} references against the context.
     Column refs (${src.col}) are left alone — they resolve per-row at render time.
@@ -104,7 +104,7 @@ def substitute_adapter_refs(value: str, ctx: AdapterRefContext) -> str:
 
         return m.group(0)
 
-    return ADAPTER_PATTERN.sub(repl, str(value))
+    return CONNECTOR_PATTERN.sub(repl, str(value))
 
 
 def substitute_column_refs(value: str, row: dict, src_name: str) -> str:
@@ -121,4 +121,4 @@ def substitute_column_refs(value: str, row: dict, src_name: str) -> str:
             raise KeyError(f"{src_name}.{dot_key} — not present in row (have: {list(row)})")
         return str(row[dot_key])
 
-    return ADAPTER_PATTERN.sub(repl, str(value))
+    return CONNECTOR_PATTERN.sub(repl, str(value))

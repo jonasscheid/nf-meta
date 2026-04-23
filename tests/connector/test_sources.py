@@ -1,5 +1,5 @@
 import pytest
-from nf_meta.engine.adapter.sources import FileGlob, TabularFile, build_source
+from nf_meta.engine.connector.sources import FileGlob, TabularFile, build_source
 
 
 class TestFileGlob:
