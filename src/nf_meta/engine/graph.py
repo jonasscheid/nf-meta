@@ -253,6 +253,9 @@ class MetaworkflowGraph:
         else:
             return workflows_sorted[0]
 
+    def incoming_transitions(self, wf_id: str) -> list[Transition]:
+        return [self.get_transition(src, wf_id) for src in self.G.predecessors(wf_id)]
+
     def successors(self, wf: Workflow) -> list[Workflow]:
         return [self.get_workflow_by_id(n) for n in self.G.successors(wf.id)]
 

@@ -57,17 +57,18 @@ def run_metapipeline(
         g: MetaworkflowGraph,
         runner_name: Runners,
         resume=False,
-        verbose=True
+        verbose=True,
+        adapter_registry=None,
     ) -> None:
     logger.info("Started runner")
 
     runner = None
     match runner_name:
         case Runners.PYTHON:
-            runner = SimplePythonRunner()
+            runner = SimplePythonRunner(adapter_registry=adapter_registry)
         case _:
             raise NotImplementedError("Requested runner not implemented yet")
-    
+
     if resume:
         runner.resume(g)
     else:
@@ -90,10 +91,11 @@ class SimplePythonRunner:
     OUT_FILE = "OUT.txt"
     ERROR_FILE = "ERROR.txt"
 
-    def __init__(self, tempdir=".nf-meta-cache"):
+    def __init__(self, tempdir=".nf-meta-cache", adapter_registry=None):
         self.tempdir = Path(tempdir)
         self.tempdir.mkdir(parents=True, exist_ok=True)
         self.executable = self._check_nextflow()
+        self.adapter_registry = adapter_registry
     
     @contextmanager
     def _chdir(self, path: Path):
@@ -266,12 +268,62 @@ class SimplePythonRunner:
         hash = hashlib.sha256(config_str.encode()).hexdigest()[:8]
         return hash
 
+    def _apply_adapters(self, wf, graph):
+        """
+        Run all adapters on incoming transitions to `wf`, collect their output
+        paths into a {transition_id -> path_str} bindings dict, then substitute
+        ${transition_id} refs in the workflow's params against those bindings.
+
+        Returns a clone of `wf` with ${e01}-style refs resolved. The clone's
+        `hash()` picks up the adapter-driven path so nf-meta's coarse skip
+        invalidates correctly on upstream change.
+        """
+        from nf_meta.engine.adapter import AdapterExecutor
+
+        incoming = graph.incoming_transitions(wf.id)
+        bindings: dict[str, str] = {}
+
+        for tr in incoming:
+            if tr.adapter is None:
+                continue
+            if self.adapter_registry is None:
+                raise NfMetaRunnerError(
+                    f"transition {tr.id} uses adapter but no registry was provided"
+                )
+            defn = self.adapter_registry.get(tr.adapter.use)
+            src_wf = graph.get_workflow_by_id(tr.source)
+            tgt_wf = graph.get_workflow_by_id(tr.target)
+
+            for role, side_wf in (("source", src_wf), ("target", tgt_wf)):
+                req = defn.requires.get(role)
+                if req:
+                    ok, msg = req.accepts(side_wf)
+                    if not ok:
+                        raise NfMetaRunnerError(
+                            f"adapter {defn.id!r} {role} envelope: {msg}"
+                        )
+                    elif msg:
+                        logger.warning(f"adapter {defn.id!r} {role}: {msg}")
+
+            ex = AdapterExecutor(cache_root=self.tempdir, transition_id=tr.id)
+            out_path = ex.execute(defn, tr.adapter, src_wf, tgt_wf)
+            bindings[tr.id] = str(out_path)
+
+        clone = wf.model_copy(deep=True)
+        if clone.params:
+            clone.params = {
+                k: substitute_transition_refs(str(v), bindings)
+                for k, v in clone.params.items()
+            }
+        return clone
+
     def run(self, graph: MetaworkflowGraph, resume=False):
         workflows = graph.get_workflows_sorted()
 
         for i, wf in enumerate(workflows):
             step_label = f"Step {i+1}/{len(workflows)} - {wf.name}"
 
+            wf = self._apply_adapters(wf, graph)
             wf = self._resolve_param_references(wf, graph)
             logger.debug(f"Resolved workflow {wf.id}")
 
