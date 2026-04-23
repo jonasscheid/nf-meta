@@ -1,0 +1,31 @@
+config_version: 0.0.1
+globals:
+  profile: docker
+
+workflows:
+  - id: n01
+    name: nf-core/epitopeprediction
+    version: dev
+    profile: docker
+    params:
+      outdir: results_epitopeprediction
+      input: ./epp_input.csv
+      fasta_output: true
+      tools: mhcnuggets
+
+  - id: n02
+    name: nf-core/mhcquant
+    version: dev
+    profile: docker
+    params:
+      input: ${e01}
+      outdir: results_mhcquant
+
+transitions:
+  - id: e01
+    source: n01
+    target: n02
+    connector:
+      use: epitopeprediction_to_mhcquant
+      with:
+        ms_samplesheet: ./ms_samplesheet.tsv

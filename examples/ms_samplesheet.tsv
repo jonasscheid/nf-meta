@@ -1,0 +1,2 @@
+ID	Sample	Condition	ReplicateFileName	SearchPreset
+1	GBM	A	https://raw.githubusercontent.com/nf-core/test-datasets/mhcquant/testdata/HepG2_rep1_small.mzML	default

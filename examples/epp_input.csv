@@ -1,0 +1,2 @@
+sample,alleles,mhc_class,filename
+GBM,A*02:01;B*07:02;C*07:01,I,https://raw.githubusercontent.com/nf-core/test-datasets/epitopeprediction/testdata/variants/variants.vcf

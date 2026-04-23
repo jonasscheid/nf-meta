@@ -1,0 +1,37 @@
+id: epitopeprediction_to_mhcquant
+version: 0.1.0
+requires:
+  source: {name: nf-core/epitopeprediction, version: ">=3.0.0,<4.0.0"}
+  target: {name: nf-core/mhcquant,          version: ">=3.0.0,<4.0.0"}
+
+accepts:
+  ms_samplesheet:
+    description: |
+      TSV with columns: ID, Sample, Condition, ReplicateFileName.
+      Optional column: SearchPreset. `Sample` must match one of the FASTA
+      basenames epp wrote to `${outdir}/epytope/`.
+    type: path
+    required: true
+
+sources:
+  fasta_files:
+    type: file_glob
+    pattern: ${source:params:outdir}/epytope/*.fasta
+  ms_samples:
+    type: tabular
+    path: ${accepts.ms_samplesheet}
+
+pipeline:
+  - type: join
+    left: ms_samples
+    right: fasta_files
+    left_on: Sample
+    right_on: _stem
+    as: joined
+
+columns:
+  ID:                ${joined.ID}
+  Sample:            ${joined.Sample}
+  Condition:         ${joined.Condition}
+  ReplicateFileName: ${joined.ReplicateFileName}
+  Fasta:             ${joined._path}
