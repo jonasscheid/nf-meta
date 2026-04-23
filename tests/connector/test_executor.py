@@ -23,7 +23,7 @@ def make_def(**overrides):
         accepts={"metadata": {"type": "path", "required": True}},
         sources={
             "hits": {"type": "file_glob", "pattern": "${source:params:outdir}/*.tsv"},
-            "meta": {"type": "tabular", "path": "${self.metadata}"},
+            "meta": {"type": "tabular", "path": "${accepts.metadata}"},
         },
         pipeline=[{"type": "join", "left": "hits", "right": "meta",
                    "left_on": "_stem", "right_on": "Sample", "as": "joined"}],

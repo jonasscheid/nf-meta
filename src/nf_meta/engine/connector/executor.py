@@ -33,7 +33,7 @@ class ConnectorExecutor:
         ctx = ConnectorRefContext(
             source_params=dict(src_wf.params or {}),
             target_params=dict(tgt_wf.params or {}),
-            self_params=use.with_,
+            accepts_params=use.with_,
         )
 
         resolved_sources = {

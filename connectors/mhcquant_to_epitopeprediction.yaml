@@ -16,7 +16,7 @@ sources:
     pattern: ${source:params:outdir}/*.tsv
   sample_meta:
     type: tabular
-    path: ${self.metadata}
+    path: ${accepts.metadata}
 
 pipeline:
   - type: join

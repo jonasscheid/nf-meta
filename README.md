@@ -72,7 +72,7 @@ accepts:
   metadata: {type: path, required: true}
 sources:
   hits:        {type: file_glob, pattern: "${source:params:outdir}/*.tsv"}
-  sample_meta: {type: tabular,   path: "${self.metadata}"}
+  sample_meta: {type: tabular,   path: "${accepts.metadata}"}
 pipeline:
   - {type: join, left: hits, right: sample_meta, left_on: _stem, right_on: Sample, as: joined}
 columns:
@@ -98,7 +98,7 @@ transitions:
 ```
 
 Primitives: `file_glob` and `tabular` sources; `join` and `explode` ops.
-Reference grammar: `${source:params:k}`, `${target:params:k}`, `${self.k}`,
+Reference grammar: `${source:params:k}`, `${target:params:k}`, `${accepts.k}`,
 `${stream.col}` inside connector YAML; `${wf:params:k}` and `${transition_id}`
 inside metapipeline YAML.
 

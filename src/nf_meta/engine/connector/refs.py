@@ -8,7 +8,7 @@ Metapipeline:
 Connector:
   ${source:params:<key>}   — source workflow of the containing transition
   ${target:params:<key>}   — target workflow
-  ${self.<name>}           — caller-supplied parameter from `with:` block
+  ${accepts.<name>}        — caller-supplied parameter declared in the connector's `accepts:` block
   ${<src_name>.<col>}      — column from a named source/op result (rendered per-row later)
 """
 import re
@@ -45,7 +45,7 @@ def parse_connector_refs(value: str) -> list[tuple[str, str, Optional[str]]]:
     """
     Extract connector references. Returns (kind, head, key) tuples where kind is:
       'workflow_side' for source/target (head='source' or 'target')
-      'self'          for ${self.<name>}
+      'accepts'       for ${accepts.<name>}
       'column'        for ${<src>.<col>}
       'bare'          for ${<X>} with no suffix
     """
@@ -57,8 +57,8 @@ def parse_connector_refs(value: str) -> list[tuple[str, str, Optional[str]]]:
         if param_key is not None:
             out.append(("workflow_side", head, param_key))
         elif dot_key is not None:
-            if head == "self":
-                out.append(("self", dot_key, None))
+            if head == "accepts":
+                out.append(("accepts", dot_key, None))
             else:
                 out.append(("column", head, dot_key))
         else:
@@ -71,12 +71,12 @@ class ConnectorRefContext:
     """Values the connector's non-column refs resolve against."""
     source_params: dict
     target_params: dict
-    self_params: dict
+    accepts_params: dict
 
 
 def substitute_connector_refs(value: str, ctx: ConnectorRefContext) -> str:
     """
-    Resolve ${source/target:params:…} and ${self.…} references against the context.
+    Resolve ${source/target:params:…} and ${accepts.…} references against the context.
     Column refs (${src.col}) are left alone — they resolve per-row at render time.
     """
     def repl(m: re.Match) -> str:
@@ -96,10 +96,10 @@ def substitute_connector_refs(value: str, ctx: ConnectorRefContext) -> str:
             return m.group(0)
 
         if dot_key is not None:
-            if head == "self":
-                if dot_key not in ctx.self_params:
-                    raise KeyError(f"self.{dot_key} — not supplied by caller")
-                return str(ctx.self_params[dot_key])
+            if head == "accepts":
+                if dot_key not in ctx.accepts_params:
+                    raise KeyError(f"accepts.{dot_key} — not supplied by caller")
+                return str(ctx.accepts_params[dot_key])
             return m.group(0)
 
         return m.group(0)

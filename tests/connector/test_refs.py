@@ -38,33 +38,33 @@ class TestConnectorRefs:
             ("workflow_side", "target", "input"),
         ]
 
-    def test_self_ref(self):
-        assert parse_connector_refs("${self.metadata}") == [("self", "metadata", None)]
+    def test_accepts_ref(self):
+        assert parse_connector_refs("${accepts.metadata}") == [("accepts", "metadata", None)]
 
     def test_column_ref(self):
         assert parse_connector_refs("${joined.Sample}") == [("column", "joined", "Sample")]
 
 
 class TestSubstituteConnectorRefs:
-    def test_substitutes_self_then_workflow(self):
+    def test_substitutes_accepts_then_workflow(self):
         ctx = ConnectorRefContext(
             source_params={"outdir": "/tmp/out"},
             target_params={},
-            self_params={"metadata": "./meta.tsv"},
+            accepts_params={"metadata": "./meta.tsv"},
         )
         out = substitute_connector_refs(
-            "${source:params:outdir}/hits + ${self.metadata}",
+            "${source:params:outdir}/hits + ${accepts.metadata}",
             ctx,
         )
         assert out == "/tmp/out/hits + ./meta.tsv"
 
-    def test_substitute_missing_self_raises(self):
-        ctx = ConnectorRefContext({}, {}, self_params={})
+    def test_substitute_missing_accepts_raises(self):
+        ctx = ConnectorRefContext({}, {}, accepts_params={})
         with pytest.raises(KeyError, match="metadata"):
-            substitute_connector_refs("${self.metadata}", ctx)
+            substitute_connector_refs("${accepts.metadata}", ctx)
 
     def test_column_refs_not_substituted(self):
         """Column refs resolve later, per-row — substitute_connector_refs leaves them alone."""
-        ctx = ConnectorRefContext({}, {}, self_params={})
+        ctx = ConnectorRefContext({}, {}, accepts_params={})
         out = substitute_connector_refs("${joined.Sample}", ctx)
         assert out == "${joined.Sample}"

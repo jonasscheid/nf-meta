@@ -4,7 +4,7 @@
 
 **Goal:** Replace the existing L4 (script-based) connector system with an L3 declarative connector that describes upstream→downstream glue in a reusable YAML stored in `./connectors/<id>.yaml`, invoked from the metapipeline by id.
 
-**Architecture:** Two pydantic models (`ConnectorDef` loaded from registry YAMLs, `ConnectorUse` sitting on `Transition`), three source/op primitives (`FileGlob`, `TabularFile`, `Join`, `Explode`), a deterministic executor that materialises one output samplesheet per transition invocation. Reference grammar stays declarative across two namespaces (metapipeline: `${wf:params:k}` + `${e01}`; connector: `${source/target:params:k}`, `${self.k}`, `${src.col}`). Resume cascade preserved by folding connector identity hash into downstream `Workflow.hash()` via `${transition_id}` resolution.
+**Architecture:** Two pydantic models (`ConnectorDef` loaded from registry YAMLs, `ConnectorUse` sitting on `Transition`), three source/op primitives (`FileGlob`, `TabularFile`, `Join`, `Explode`), a deterministic executor that materialises one output samplesheet per transition invocation. Reference grammar stays declarative across two namespaces (metapipeline: `${wf:params:k}` + `${e01}`; connector: `${source/target:params:k}`, `${accepts.k}`, `${src.col}`). Resume cascade preserved by folding connector identity hash into downstream `Workflow.hash()` via `${transition_id}` resolution.
 
 **Tech Stack:** Python 3.12+, pydantic 2.x, PyYAML, stdlib csv; tests via pytest (to be added). Conda env: `nf-core` (pre-configured with Nextflow 25.10.3, editable `nf-meta` install).
 
@@ -239,7 +239,7 @@ class TestConnectorRefs:
         ]
 
     def test_self_ref(self):
-        assert parse_connector_refs("${self.metadata}") == [("self", "metadata", None)]
+        assert parse_connector_refs("${accepts.metadata}") == [("accepts", "metadata", None)]
 
     def test_column_ref(self):
         assert parse_connector_refs("${joined.Sample}") == [("column", "joined", "Sample")]
@@ -253,19 +253,19 @@ class TestSubstituteConnectorRefs:
             self_params={"metadata": "./meta.tsv"},
         )
         out = substitute_connector_refs(
-            "${source:params:outdir}/hits + ${self.metadata}",
+            "${source:params:outdir}/hits + ${accepts.metadata}",
             ctx,
         )
         assert out == "/tmp/out/hits + ./meta.tsv"
 
     def test_substitute_missing_self_raises(self):
-        ctx = ConnectorRefContext({}, {}, self_params={})
+        ctx = ConnectorRefContext({}, {}, accepts_params={})
         with pytest.raises(KeyError, match="metadata"):
-            substitute_connector_refs("${self.metadata}", ctx)
+            substitute_connector_refs("${accepts.metadata}", ctx)
 
     def test_column_refs_not_substituted(self):
         """Column refs resolve later, per-row — substitute_connector_refs leaves them alone."""
-        ctx = ConnectorRefContext({}, {}, self_params={})
+        ctx = ConnectorRefContext({}, {}, accepts_params={})
         out = substitute_connector_refs("${joined.Sample}", ctx)
         assert out == "${joined.Sample}"
 ```
@@ -289,7 +289,7 @@ Metapipeline:
 Connector:
   ${source:params:<key>}   — source workflow of the containing transition
   ${target:params:<key>}   — target workflow
-  ${self.<name>}           — caller-supplied parameter from `with:` block
+  ${accepts.<name>}           — caller-supplied parameter from `with:` block
   ${<src_name>.<col>}      — column from a named source/op result (rendered per-row later)
 """
 import re
@@ -326,7 +326,7 @@ def parse_connector_refs(value: str) -> list[tuple[str, str, Optional[str]]]:
     """
     Extract connector references. Returns (kind, head, key) tuples where kind is:
       'workflow_side' for source/target (head='source' or 'target')
-      'self'          for ${self.<name>}
+      'self'          for ${accepts.<name>}
       'column'        for ${<src>.<col>}
       'bare'          for ${<X>} with no suffix
     """
@@ -358,7 +358,7 @@ class ConnectorRefContext:
 
 def substitute_connector_refs(value: str, ctx: ConnectorRefContext) -> str:
     """
-    Resolve ${source/target:params:…} and ${self.…} references against the context.
+    Resolve ${source/target:params:…} and ${accepts.…} references against the context.
     Column refs (${src.col}) are left alone — they resolve per-row at render time.
     """
     def repl(m: re.Match) -> str:
@@ -1265,7 +1265,7 @@ def make_def(**overrides):
         accepts={"metadata": {"type": "path", "required": True}},
         sources={
             "hits": {"type": "file_glob", "pattern": "${source:params:outdir}/*.tsv"},
-            "meta": {"type": "tabular", "path": "${self.metadata}"},
+            "meta": {"type": "tabular", "path": "${accepts.metadata}"},
         },
         pipeline=[{"type": "join", "left": "hits", "right": "meta",
                    "left_on": "_stem", "right_on": "Sample", "as": "joined"}],
@@ -1710,7 +1710,7 @@ sources:
     pattern: ${source:params:outdir}/*.tsv
   meta:
     type: tabular
-    path: ${self.metadata}
+    path: ${accepts.metadata}
 pipeline:
   - type: join
     left: hits
@@ -2014,7 +2014,7 @@ sources:
     pattern: ${source:params:outdir}/*.tsv
   sample_meta:
     type: tabular
-    path: ${self.metadata}
+    path: ${accepts.metadata}
 
 pipeline:
   - type: join
@@ -2230,7 +2230,7 @@ accepts:
   metadata: {type: path, required: true}
 sources:
   hits:        {type: file_glob, pattern: "${source:params:outdir}/*.tsv"}
-  sample_meta: {type: tabular,   path: "${self.metadata}"}
+  sample_meta: {type: tabular,   path: "${accepts.metadata}"}
 pipeline:
   - {type: join, left: hits, right: sample_meta, left_on: _stem, right_on: Sample, as: joined}
 columns:
@@ -2256,7 +2256,7 @@ transitions:
 ```
 
 Primitives: `FileGlob` and `TabularFile` sources; `Join` and `Explode` ops.
-Reference grammar: `${source:params:k}`, `${target:params:k}`, `${self.k}`,
+Reference grammar: `${source:params:k}`, `${target:params:k}`, `${accepts.k}`,
 `${stream.col}` inside connector YAML; `${wf:params:k}` and `${transition_id}`
 inside metapipeline YAML.
 ```
@@ -2276,7 +2276,7 @@ Connectors live in `./connectors/<id>.yaml` (resolved relative to the metapipeli
 - `columns` — the output samplesheet schema; literals (`mhc_class: I`) or column refs (`sample: ${joined.Sample}`). All column refs must target exactly one stream — that stream becomes the output row source.
 
 **Two reference grammars, two namespaces** (`engine/connector/refs.py`):
-- Connector YAML: `${source:params:k}`, `${target:params:k}`, `${self.k}`, `${stream.col}`
+- Connector YAML: `${source:params:k}`, `${target:params:k}`, `${accepts.k}`, `${stream.col}`
 - Metapipeline YAML: `${wf:params:k}` (unchanged) + `${transition_id}` (resolves to the connector's output samplesheet path — runtime only)
 
 **Flow** (`engine/runner.SimplePythonRunner._apply_connectors`): before running each workflow, iterate incoming transitions; for each with an `ConnectorUse`, look up the `ConnectorDef` in `ConnectorRegistry`, envelope-check source/target, invoke `ConnectorExecutor.execute` to materialize the samplesheet, and collect `{transition_id → samplesheet_path}` bindings. Then clone the workflow, substitute `${transition_id}` refs in its params against those bindings, and run the clone. The clone's `hash()` includes the connector-driven path, so nf-meta's coarse skip invalidates correctly when upstream data changes.
