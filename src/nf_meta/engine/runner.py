@@ -312,7 +312,7 @@ class SimplePythonRunner:
         clone = wf.model_copy(deep=True)
         if clone.params:
             clone.params = {
-                k: substitute_transition_refs(str(v), bindings)
+                k: (substitute_transition_refs(v, bindings) if isinstance(v, str) else v)
                 for k, v in clone.params.items()
             }
         return clone
