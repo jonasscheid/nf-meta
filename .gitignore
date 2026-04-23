@@ -244,3 +244,4 @@ dist-ssr
 # Claude Code
 CLAUDE.md
 .claude/
+docs/superpowers/
